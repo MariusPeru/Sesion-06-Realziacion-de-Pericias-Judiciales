@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sesión 006: Metodología para la Realización de Pericias Judiciales</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #111827;
+            color: #d1d5db;
+        }
+        .module-content {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.5s ease-in-out, padding 0.5s ease-in-out;
+        }
+        .module-content.open {
+            max-height: 25000px;
+            padding-top: 1.5rem;
+            padding-bottom: 1.5rem;
+        }
+        .quiz-option {
+            transition: all 0.2s ease-in-out;
+        }
+        .quiz-option.selected {
+            background-color: #374151;
+            border-color: #60a5fa;
+        }
+        .quiz-option.correct {
+            background-color: #166534;
+            border-color: #22c55e;
+            color: white;
+        }
+        .quiz-option.incorrect {
+            background-color: #991b1b;
+            border-color: #ef4444;
+            color: white;
+        }
+        .modal {
+            transition: opacity 0.3s ease;
+        }
+        .progress-bar-fill {
+            transition: width 0.5s ease-in-out;
+        }
+        .gemini-feature button {
+            transition: background-color 0.3s;
+        }
+        .gemini-feature button:disabled {
+            background-color: #4b5563;
+            cursor: not-allowed;
+        }
+        .loader {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #3498db;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #1f2937;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #4b5563;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #6b7280;
+        }
+    </style>
+</head>
+<body class="antialiased">
+    <div class="container mx-auto p-4 sm:p-6 lg:p-8">
+        <header class="text-center mb-8">
+            <h1 id="main-title" class="text-3xl sm:text-4xl font-bold text-white mb-2">Sesión 006: Metodología para la Realización de Pericias Judiciales</h1>
+            <p class="text-lg text-gray-400">✨ Potenciado con la API de Gemini</p>
+        </header>
+
+        <!-- Barra de Progreso -->
+        <div class="mb-8">
+            <div class="flex justify-between mb-1">
+                <span id="progress-label" class="text-base font-medium text-blue-400">Progreso del Curso</span>
+                <span id="progress-text" class="text-sm font-medium text-blue-400">0%</span>
+            </div>
+            <div class="w-full bg-gray-700 rounded-full h-2.5">
+                <div id="progress-bar" class="bg-blue-500 h-2.5 rounded-full" style="width: 0%"></div>
+            </div>
+        </div>
+
+        <main id="course-container" class="space-y-6">
+            <!-- Los módulos se insertarán aquí dinámicamente -->
+        </main>
+        
+    </div>
+
+    <!-- Modal para Resultados -->
+    <div id="results-modal" class="fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center p-4 hidden z-50">
+        <div class="bg-gray-800 rounded-lg shadow-xl w-full max-w-2xl max-h-[90vh] flex flex-col">
+            <div class="p-6 border-b border-gray-700">
+                <h2 id="modal-title" class="text-2xl font-bold text-white">Resultados del Cuestionario</h2>
+            </div>
+            <div id="modal-body" class="p-6 overflow-y-auto">
+                <!-- El contenido del modal se insertará aquí -->
+            </div>
+            <div id="modal-actions" class="p-4 bg-gray-800 border-t border-gray-700 text-right space-x-3">
+                 <!-- Botones del modal se insertarán aquí -->
+            </div>
+        </div>
+    </div>
+
+
+    <script>
+        // --- Gemini API Call Function ---
+        async function callGemini(prompt, maxRetries = 3) {
+            const apiKey = ""; // API key will be provided by the environment
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+            
+            const payload = {
+                contents: [{ role: "user", parts: [{ text: prompt }] }],
+                generationConfig: {
+                    temperature: 0.7,
+                    topK: 1,
+                    topP: 1,
+                    maxOutputTokens: 8192,
+                },
+            };
+
+            let attempt = 0;
+            while (attempt < maxRetries) {
+                try {
+                    const response = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+
+                    if (!response.ok) {
+                        throw new Error(`HTTP error! status: ${response.status}`);
+                    }
+
+                    const result = await response.json();
+                    
+                    if (result.candidates && result.candidates.length > 0 &&
+                        result.candidates[0].content && result.candidates[0].content.parts &&
+                        result.candidates[0].content.parts.length > 0) {
+                        let text = result.candidates[0].content.parts[0].text;
+                        // Clean markdown if present
+                        if (text.startsWith("```html")) {
+                            text = text.substring(7, text.length - 3).trim();
+                        }
+                        return text;
+                    } else {
+                        if (result.promptFeedback && result.promptFeedback.blockReason) {
+                            return `<p class="text-red-400">La solicitud fue bloqueada por seguridad: ${result.promptFeedback.blockReason}</p>`;
+                        }
+                        throw new Error("Respuesta inválida de la API de Gemini.");
+                    }
+                } catch (error) {
+                    console.error(`Attempt ${attempt + 1} failed:`, error);
+                    attempt++;
+                    if (attempt >= maxRetries) {
+                        return `<p class="text-red-400">Error: No se pudo obtener una respuesta de la IA después de ${maxRetries} intentos.</p>`;
+                    }
+                    const delay = Math.pow(2, attempt) * 1000;
+                    await new Promise(resolve => setTimeout(resolve, delay));
+                }
+            }
+        }
+        
+        // --- Course Data ---
+        const courseData = [
+            {
+                module: "Módulo 1: El Marco Legal y Ético del Perito Judicial",
+                submodules: [
+                    {
+                        title: "1.1: El Perito como Auxiliar de Justicia",
+                        content: `<p class="mb-4">El perito es un <strong>órgano de auxilio judicial</strong>. Según el Artículo 55 del Código Procesal Civil, esta categoría también incluye al depositario, interventor, martillero público, curador procesal, la policía y otros que la ley determine. La pericia es necesaria cuando los hechos controvertidos en un juicio requieren <strong>conocimientos especiales</strong> de naturaleza científica, tecnológica, artística u otra análoga. Puede ser solicitada por las partes (demandante o demandado) o ser ordenada de oficio por el juez.</p><p class="mb-4">Para proponer una pericia, la parte debe indicar con claridad los <strong>puntos sobre los que versará el dictamen</strong>, la profesión del perito y el hecho a esclarecer. El juez designa el número de peritos que considere necesario. Una vez nombrado, el perito tiene un plazo de <strong>tres días</strong> para aceptar el cargo mediante un escrito, jurando actuar con idoneidad y verdad. Si no lo hace, se considera que rehúsa el nombramiento y se designa a otro.</p>`,
+                        example: `<h4 class="font-semibold text-lg text-white mb-3">Ejemplo Práctico: Ofrecimiento de Prueba Pericial</h4><p class="mb-4">Una empresa constructora demanda a un proveedor por la entrega de un lote de acero que supuestamente no cumple con la resistencia especificada en el contrato, lo que ha generado fisuras en una estructura.</p><div class="bg-gray-900 p-4 rounded-lg space-y-2"><p><strong class="text-blue-400">Acción del Demandante:</strong></p><p class="text-sm">En su demanda, el abogado de la constructora ofrece una prueba pericial, indicando: "Ofrezco como prueba la pericia de ingeniería de materiales, la cual versará sobre los siguientes puntos: 1. Determinar la resistencia a la tracción del acero entregado. 2. Comparar dicha resistencia con la especificada en el contrato. 3. Establecer si la resistencia del material es la causa de las fisuras observadas."</p><p class="pt-4"><strong class="text-blue-400">Decisión del Juez:</strong></p><p class="text-sm">El juez admite la prueba y nombra a un ingeniero de materiales del Registro de Peritos Judiciales (REPEJ) para que realice el dictamen.</p><p class="pt-4"><strong class="text-blue-400">Aceptación del Perito:</strong></p><p class="text-sm">El ingeniero notificado presenta un escrito al juzgado en el segundo día: "Acepto el cargo de perito para el cual he sido nombrado, jurando actuar con verdad y probidad".</p></div>`,
+                        quiz: {
+                            objective: [
+                                { q: "¿Cuál es el plazo que tiene un perito para aceptar el cargo una vez notificado?", a: "Dentro del tercer día", o: ["24 horas", "Dentro del tercer día", "Ocho días", "No hay plazo fijo"] },
+                                { q: "Además del perito, ¿quién más es considerado un órgano de auxilio judicial según el Art. 55 del CPC?", a: "El martillero público", o: ["El abogado del demandante", "El fiscal", "El martillero público", "El testigo"] },
+                                { q: "Si una de las partes ofrece una pericia, ¿qué debe indicar con precisión?", a: "Los puntos sobre los que versará el dictamen", o: ["Los honorarios que está dispuesta a pagar", "El nombre del perito que desea", "Los puntos sobre los que versará el dictamen", "La fecha de la audiencia de pruebas"] },
+                                { q: "La pericia es ordenada por el juez cuando los hechos controvertidos requieren:", a: "Conocimientos especiales", o: ["Una segunda opinión", "La presencia de la policía", "Un debate legal", "Conocimientos especiales"] },
+                                { q: "Si un perito no acepta el cargo en el plazo establecido, ¿qué sucede?", a: "Se considera que rehúsa el nombramiento y se designa a otro", o: ["Se le impone una multa y se le da un nuevo plazo", "El proceso se detiene hasta que acepte", "Se considera que rehúsa el nombramiento y se designa a otro", "La parte que lo propuso debe buscar un reemplazo"] }
+                            ],
+                            trueFalse: [
+                                { q: "La pericia solo puede ser solicitada por el demandante.", a: false },
+                                { q: "El juez está obligado a nombrar exactamente el número de peritos que solicitan las partes.", a: false },
+                                { q: "La aceptación del cargo por parte del perito es un acto verbal que se realiza en la primera audiencia.", a: false },
+                                { q: "El curador procesal es también un órgano de auxilio judicial.", a: true },
+                                { q: "La finalidad de la pericia es ayudar al juez a entender hechos fuera de su campo de conocimiento.", a: true }
+                            ],
+                            solutions: ["Correcto. El Artículo 269 del CPC establece un plazo perentorio de tres días para la aceptación formal.","Correcto. El Artículo 55 del CPC enumera varios auxiliares, incluyendo al martillero, depositario, interventor, etc.","Correcto. Es fundamental delimitar el alcance de la pericia para que se centre en los hechos técnicos controvertidos y sea útil para el proceso.","Correcto. La necesidad de conocimientos especializados (científicos, tecnológicos, etc.) es el requisito fundamental para que proceda una pericia.","Correcto. La inacción dentro del plazo se interpreta como un rechazo, y el juez procede a una nueva designación para no dilatar el proceso.","Falso. Puede ser solicitada por cualquiera de las partes (demandante o demandado) o incluso ordenada de oficio por el propio juez.","Falso. El juez tiene la potestad de designar el número de peritos que considere necesario para el caso, independientemente de lo solicitado.","Falso. Debe realizarse por escrito y bajo juramento o promesa de actuar con veracidad.","Verdadero. El Artículo 55 del CPC lo incluye en la lista de órganos de auxilio judicial.","Verdadero. Actúa como un 'traductor' de la complejidad técnica para que el juez pueda valorar los hechos correctamente."]
+                        }
+                    },
+                    {
+                        title: "1.2: Principios Rectores y Responsabilidad Profesional",
+                        content: `<p class="mb-4">La actuación del perito se rige por la colaboración y la confrontación. Si se nombran dos peritos y coinciden, emiten un <strong>dictamen único</strong>. Si discrepan, cada uno presenta su <strong>dictamen separado</strong>. Estos informes deben ser motivados, incluir anexos y presentarse al menos <strong>ocho días antes</strong> de la audiencia de pruebas.</p><p class="mb-4">En la audiencia, los peritos exponen y defienden su trabajo. Las partes pueden formular <strong>observaciones</strong>, a las cuales el perito debe responder. Estas observaciones pueden ampliarse por escrito hasta <strong>tres días después</strong> de la audiencia. El perito también debe asistir a las inspecciones judiciales si el juez lo requiere.</p><p class="mb-4">La negligencia tiene consecuencias. Retardar la entrega del dictamen o no asistir a la audiencia puede resultar en <strong>subrogación y una multa de 3 a 10 URP</strong> (Unidad de Referencia Procesal, que es el 10% de la UIT). Además, esto no exime de una posible <strong>responsabilidad civil y penal</strong>. Finalmente, los honorarios son fijados por el juez. Si la pericia es de parte, paga quien la ofrece; si es de oficio, pagan ambas partes proporcionalmente. El perito puede desistir si no está de acuerdo con el monto fijado.</p>`,
+                        example: `<h4 class="font-semibold text-lg text-white mb-3">Ejemplo Práctico: El Proceso de Observación y Pago</h4><p class="mb-4">Dos peritos presentan un dictamen conjunto sobre la valorización de un inmueble. El demandado no está de acuerdo con el valor y su abogado formula observaciones en la audiencia de pruebas.</p><div class="bg-gray-900 p-4 rounded-lg space-y-2"><p><strong class="text-blue-400">En la Audiencia:</strong></p><p class="text-sm">El abogado del demandado observa que no se consideró una servidumbre de paso que afecta al predio. Los peritos explican oralmente que la servidumbre no estaba inscrita en la partida registral.</p><p class="pt-4"><strong class="text-blue-400">Post-Audiencia:</strong></p><p class="text-sm">Dos días después, el abogado presenta un escrito ampliando su observación, adjuntando un documento que prueba la existencia de la servidumbre. El juez corre traslado a los peritos, quienes tienen la obligación de responder por escrito, indicando si este nuevo documento modifica o no sus conclusiones.</p><p class="pt-4"><strong class="text-blue-400">Honorarios:</strong></p><p class="text-sm">La pericia fue solicitada por el demandante. El juez fijó los honorarios en S/ 4,000 para cada perito. El demandante tuvo que depositar los S/ 8,000 en el Banco de la Nación antes de que los peritos iniciaran su trabajo. Una vez aprobado el informe final, el juzgado endosa los certificados de depósito a los peritos.</p></div>`,
+                        quiz: {
+                            objective: [
+                                { q: "¿Con cuántos días de anticipación a la audiencia de pruebas debe presentarse el dictamen pericial?", a: "Al menos ocho días", o: ["Tres días", "Cinco días", "Al menos ocho días", "El mismo día de la audiencia"] },
+                                { q: "Si dos peritos designados no están de acuerdo en sus conclusiones, ¿qué deben hacer?", a: "Emitir dictámenes separados", o: ["Buscar un tercer perito para que decida", "Emitir un solo dictamen con las dos opiniones", "Emitir dictámenes separados", "Informar al juez que no hay conclusión"] },
+                                { q: "La sanción por retardar injustificadamente la presentación del dictamen incluye una multa de:", a: "Entre 3 y 10 URP", o: ["1 UIT completa", "Entre 1 y 5 URP", "Entre 3 y 10 URP", "Un monto fijo de S/ 500"] },
+                                { q: "Si una pericia es ordenada de oficio por el juez, ¿quién paga los honorarios?", a: "Ambas partes, de forma proporcional", o: ["El Estado", "La parte demandante", "La parte demandada", "Ambas partes, de forma proporcional"] },
+                                { q: "Después de la audiencia de pruebas, ¿cuál es el plazo para ampliar las observaciones por escrito?", a: "Hasta 3 días después", o: ["24 horas", "Hasta 3 días después", "Ocho días", "No se pueden ampliar por escrito"] }
+                            ],
+                            trueFalse: [
+                                { q: "El perito actúa en representación de un equipo y su informe es grupal.", a: false },
+                                { q: "Si el perito no está de acuerdo con los honorarios fijados por el juez, está obligado a realizar la pericia de todas formas.", a: false },
+                                { q: "El Consejo Ejecutivo de cada distrito judicial elabora la nómina de peritos anualmente.", a: true },
+                                { q: "Las observaciones al dictamen pericial solo pueden hacerse por escrito.", a: false },
+                                { q: "El perito tiene la obligación de asistir a una inspección judicial si el juez lo considera pertinente.", a: true }
+                            ],
+                            solutions: ["Correcto. El Artículo 265 del CPC establece este plazo para que las partes tengan tiempo de estudiar el informe y preparar sus observaciones.","Correcto. El mismo artículo establece que si hay desacuerdo, cada uno debe presentar su propio informe motivado.","Correcto. El Artículo 270 del CPC especifica este rango para la multa, además de la subrogación del perito.","Correcto. El Artículo 271 del CPC indica que en pericias de oficio, el costo se divide entre las partes litigantes.","Correcto. El Artículo 266 del CPC permite esta ampliación escrita para detallar los puntos observados durante la audiencia.","Falso. El perito actúa de forma personal y su informe es individual, incluso si lo firma conjuntamente con otro colega.","Falso. El perito tiene el derecho de desistir del encargo si considera que los honorarios fijados no son una justa retribución por su trabajo.","Verdadero. El Artículo 268 del CPC les asigna esta función, basándose en las listas propuestas por los colegios profesionales.","Falso. Pueden formularse oralmente en la audiencia de pruebas y, posteriormente, ampliarse por escrito.","Verdadero. El Artículo 267 del CPC establece esta obligación para que el perito pueda aportar su conocimiento técnico durante la diligencia."]
+                        }
+                    },
+                    {
+                        title: "1.3: Normativa Técnica Aplicable",
+                        content: `<p class="mb-4">La pericia de valorización se rige por el <strong>Reglamento Nacional de Tasaciones (RNT)</strong>, aprobado por RM 172-2016-VIVIENDA. Esta norma es de cumplimiento obligatorio y establece los criterios técnicos para valorar bienes. Ha sido actualizada por varias resoluciones:</p><ul class="list-disc list-inside space-y-2 mb-4 pl-4"><li><strong>RM 424-2017-VIVIENDA:</strong> Reestructuró el RNT y elevó el número mínimo de <strong>muestras de mercado a cinco</strong> (antes eran tres).</li><li><strong>RM 124-2020-VIVIENDA:</strong> Introdujo la <strong>"inspección virtual"</strong> como respuesta a la pandemia.</li><li><strong>RM 186-2021-VIVIENDA:</strong> Modificó el Art. 18.4 para aplicar un factor de reducción a terrenos del Estado para vivienda social.</li></ul><p class="mb-4">Como complemento, se pueden usar las <strong>Normas Internacionales de Valuación (IVSC)</strong>, que ofrecen un marco de buenas prácticas. El RNT define tres enfoques de valoración:</p><ul class="list-disc list-inside space-y-2 mb-4 pl-4"><li><strong>Enfoque de Mercado:</strong> El principal. Compara el bien con al menos cinco referentes similares.</li><li><strong>Enfoque de Ingresos:</strong> Se usa si no hay ventas pero sí datos de alquileres.</li><li><strong>Enfoque de Costos:</strong> Se usa si no hay datos de mercado ni de rentas. Calcula el valor de reposición (costo a nuevo) menos la depreciación.</li></ul><p class="mb-4">La <strong>homogeneización</strong> de muestras consiste en ajustar sus valores. Si una muestra es inferior al bien a tasar, se le aplica un factor > 1. Si es superior, un factor < 1. Se recomienda que los factores no excedan el rango de 0.8 a 1.20.</p>`,
+                        example: `<h4 class="font-semibold text-lg text-white mb-3">Ejemplo Práctico: Selección de Enfoque y Homogeneización</h4><p class="mb-4">Un perito debe tasar una bodega industrial en una zona con poca actividad de venta, pero con muchos alquileres de naves similares.</p><div class="bg-gray-900 p-4 rounded-lg space-y-2"><p><strong class="text-blue-400">Selección de Enfoque:</strong></p><p class="text-sm">El perito busca en portales y no encuentra las cinco muestras de venta que exige el RNT para el Enfoque de Mercado. Sin embargo, encuentra 10 contratos de alquiler de bodegas similares. Por tanto, decide usar el <strong>Enfoque de Ingresos</strong> como método principal, capitalizando las rentas para hallar el valor del inmueble.</p><p class="pt-4"><strong class="text-blue-400">Homogeneización (Ejemplo Hipotético de Mercado):</strong></p><p class="text-sm">Si hubiera usado el Enfoque de Mercado, y su bodega (el sujeto) tiene mejor ubicación que una muestra de S/ 1,000/m², le aplicaría un factor > 1 (ej. 1.10), resultando en un valor homologado de S/ 1,100/m². Si otra muestra está en una ubicación superior, le aplicaría un factor < 1 (ej. 0.90).</p></div>`,
+                        quiz: {
+                            objective: [
+                                { q: "Según la RM 424-2017-VIVIENDA, ¿cuál es el número mínimo de muestras de mercado requeridas para una tasación?", a: "Cinco", o: ["Tres", "Cinco", "Diez", "No hay un mínimo"] },
+                                { q: "Si no hay datos de ventas pero sí de alquileres, ¿qué enfoque de valoración se debe utilizar?", a: "Enfoque de Ingresos", o: ["Enfoque de Mercado", "Enfoque de Costos", "Enfoque de Ingresos", "Enfoque Residual"] },
+                                { q: "Se está tasando un departamento. Una muestra comparable es un penthouse con mejores acabados. ¿Qué factor de homogeneización se le aplicaría?", a: "Un factor menor que uno", o: ["Un factor mayor que uno", "Un factor igual a uno", "Un factor menor que uno", "No se puede usar esa muestra"] },
+                                { q: "La 'inspección virtual' fue introducida en el RNT por la:", a: "RM 124-2020-VIVIENDA", o: ["RM 172-2016-VIVIENDA", "RM 424-2017-VIVIENDA", "RM 124-2020-VIVIENDA", "RM 186-2021-VIVIENDA"] },
+                                { q: "El Enfoque de Costos determina el valor de reposición y le resta:", a: "La depreciación por antigüedad y estado de conservación", o: ["El valor del terreno", "Los impuestos del inmueble", "La depreciación por antigüedad y estado de conservación", "La utilidad del constructor"] }
+                            ],
+                            trueFalse: [
+                                { q: "Las Normas Internacionales de Valuación (IVSC) son de cumplimiento obligatorio en el Perú.", a: false },
+                                { q: "Se recomienda que los factores de homogeneización no sean mayores a 1.20 ni menores a 0.8.", a: true },
+                                { q: "El Enfoque de Mercado es el preferido cuando se dispone de suficientes datos comparables.", a: true },
+                                { q: "La RM 186-2021-VIVIENDA aplica un factor de reducción a todos los terrenos urbanos.", a: false },
+                                { q: "El RNT es una norma única que no ha sido modificada desde su creación en 2016.", a: false }
+                            ],
+                            solutions: ["Correcto. Esta modificatoria elevó el estándar de tres a cinco muestras para dar mayor solidez a los estudios de mercado.","Correcto. Este enfoque permite estimar el valor de un activo basándose en su capacidad de generar ingresos futuros (rentas).","Correcto. Como la muestra es superior, se le 'castiga' con un factor menor a 1 para llevar su valor al nivel del inmueble que se está tasando.","Correcto. Esta fue una adaptación necesaria para permitir que las tasaciones continuaran durante las restricciones de la pandemia.","Correcto. Este método se basa en el principio de que un comprador no pagaría más por un bien que lo que costaría construir uno nuevo similar, menos el desgaste del existente.","Falso. Son un marco de buenas prácticas y un estándar de calidad global, pero la norma de cumplimiento obligatorio es el RNT.","Verdadero. Un rango mayor podría indicar que las muestras no son lo suficientemente similares al bien tasado, debilitando la comparación.","Verdadero. Se considera el más objetivo y fiable porque se basa en transacciones reales o ofertas actuales del mercado.","Falso. Su aplicación es específica para terrenos de propiedad del Estado que se destinen a proyectos de vivienda de interés social.","Falso. Ha sido modificado y actualizado por varias Resoluciones Ministeriales para adaptarse a nuevas realidades y mejorar sus procedimientos."]
+                        }
+                    }
+                ]
+            },
+            {
+                module: "Módulo 2: El Proceso Pericial Paso a Paso",
+                submodules: [
+                    {
+                        title: "2.1: Del Nombramiento a la Aprobación de Honorarios",
+                        content: `<p class="mb-4">El proceso pericial inicia con el <strong>nombramiento</strong> a través de una resolución judicial, que establece un plazo para la <strong>aceptación y juramentación</strong> del cargo. Esta se realiza mediante un escrito formal dirigido al juez. Simultáneamente, el perito presenta su <strong>propuesta de honorarios</strong>, la cual debe estar detalladamente sustentada, desglosando todas las labores a realizar: lectura del expediente, visitas a SUNARP y municipalidad, inspección ocular, estudio de mercado, análisis de costos, depreciación, redacción, y gastos operativos e impuestos.</p><p class="mb-4">El juez evalúa la propuesta y emite una resolución fijando los honorarios finales. La parte que solicitó la pericia (o ambas, si fue de oficio) debe <strong>depositar el monto íntegro</strong> en el Banco de la Nación como condición previa para que el perito inicie su trabajo. Si el perito no está de acuerdo con el monto fijado, puede presentar un escrito para ratificar su propuesta o desistir del encargo.</p>`,
+                        example: `<h4 class="font-semibold text-lg text-white mb-3">Ejemplo Práctico: Propuesta de Honorarios</h4><p class="mb-4">Un perito es nombrado para tasar un estacionamiento en Lince. Al aceptar el cargo, adjunta su propuesta de honorarios por 3 URP.</p><div class="bg-gray-900 p-4 rounded-lg space-y-2"><p><strong class="text-blue-400">Sustento de la Propuesta:</strong></p><p class="text-sm">El perito detalla las tareas:</p><ul class="list-disc list-inside pl-4 text-sm"><li>Lectura del Expediente Judicial N° 1688-2012.</li><li>Obtención de Ficha Registral actualizada del estacionamiento.</li><li>Búsqueda de información en la Municipalidad de Lince.</li><li>Inspección ocular y registro fotográfico.</li><li>Estudio de mercado de estacionamientos en la zona.</li><li>Análisis de acabados y depreciación.</li><li>Redacción del Informe Pericial.</li><li>Gastos de movilidad, impresiones e impuestos (8% Renta, 8% REPEJ).</li></ul><p class="pt-4"><strong class="text-blue-400">Resolución Judicial:</strong></p><p class="text-sm">El juez, considerando la complejidad, aprueba los 3 URP y ordena al demandante consignar el monto en el Banco de la Nación en un plazo de cinco días.</p></div>`,
+                        quiz: {
+                            objective: [
+                                { q: "¿Qué documento oficializa el inicio del encargo para un perito?", a: "Una resolución judicial de nombramiento", o: ["Una carta notarial de una de las partes", "Una llamada telefónica del juzgado", "Una resolución judicial de nombramiento", "Un correo electrónico del abogado"] },
+                                { q: "La propuesta de honorarios del perito debe incluir:", a: "El monto solicitado y el sustento detallado de las labores a realizar", o: ["Únicamente el monto total en URP", "El monto solicitado y el sustento detallado de las labores a realizar", "Una estimación del tiempo que tomará el juicio", "El currículum vitae del perito"] },
+                                { q: "El pago de los honorarios del perito se realiza mediante:", a: "Un depósito en el Banco de la Nación a nombre del juzgado", o: ["Un pago en efectivo directamente al perito", "Un cheque girado por la parte solicitante", "Un depósito en el Banco de la Nación a nombre del juzgado", "Un descuento de la liquidación final del juicio"] },
+                                { q: "¿Qué puede hacer un perito si no está de acuerdo con los honorarios fijados por el juez?", a: "Desistir del encargo por escrito", o: ["Iniciar la pericia pero reclamar el saldo al final", "Presentar una queja ante el Colegio de Ingenieros", "Desistir del encargo por escrito", "Negociar directamente con las partes"] },
+                                { q: "La notificación del nombramiento al perito se realiza comúnmente a través del sistema:", a: "Sinoe (Sistema de Notificaciones Electrónicas)", o: ["SUNARP", "RENIEC", "Sinoe (Sistema de Notificaciones Electrónicas)", "Google Earth"] }
+                            ],
+                            trueFalse: [
+                                { q: "El perito debe iniciar la investigación de campo inmediatamente después de ser notificado de su nombramiento.", a: false },
+                                { q: "La propuesta de honorarios es un documento que se presenta después de haber entregado el informe pericial.", a: false },
+                                { q: "Los impuestos, como el 8% de Impuesto a la Renta, deben ser considerados por el perito al formular su propuesta de honorarios.", a: true },
+                                { q: "El juez siempre aprueba el monto exacto de honorarios que el perito propone.", a: false },
+                                { q: "La lectura del expediente judicial es una de las primeras y más importantes labores del perito.", a: true }
+                            ],
+                            solutions: ["Correcto. Es el acto procesal formal que da inicio a la participación del perito en el proceso.","Correcto. El sustento es crucial para que el juez pueda evaluar la razonabilidad del monto solicitado en función del trabajo a realizar.","Correcto. Este mecanismo garantiza la provisión de fondos y la independencia económica del perito.","Correcto. El perito no está obligado a aceptar un encargo si considera que la retribución no es justa, pero debe comunicarlo formalmente.","Correcto. El Sinoe es la plataforma oficial del Poder Judicial para las notificaciones a las partes, abogados y peritos.","Falso. Debe esperar la aceptación del cargo, la aprobación de honorarios y, fundamentalmente, la consignación del pago en el Banco de la Nación.","Falso. Se presenta conjuntamente con la aceptación del cargo, antes de iniciar cualquier labor pericial.","Verdadero. Son costos directos de su servicio profesional y deben estar incluidos en el cálculo para determinar su retribución neta.","Falso. El juez tiene la potestad de evaluar la propuesta y fijar un monto que considere razonable, que puede ser igual, mayor o menor al propuesto.","Verdadero. Permite entender la controversia, el objeto de la pericia y los puntos clave a investigar, siendo recomendable hacerlo incluso antes de aceptar el cargo."]
+                        }
+                    },
+                    {
+                        title: "2.2: La Investigación de Campo y Documental",
+                        content: `<p class="mb-4">Una vez asegurados los honorarios, el perito inicia la investigación, que combina trabajo de gabinete y de campo. Es fundamental la <strong>lectura completa del expediente judicial</strong> para entender la controversia. La investigación documental se centra en:</p><ul class="list-disc list-inside space-y-2 mb-4 pl-4"><li><strong>SUNARP:</strong> Obtener la partida registral actualizada para verificar propiedad, linderos, áreas, y sobre todo, <strong>cargas y gravámenes</strong> (hipotecas, embargos, etc.). A veces es necesario solicitar títulos archivados para ver planos o documentos antiguos.</li><li><strong>Municipalidad:</strong> Conseguir el <strong>Plano de Zonificación</strong> para determinar el uso del suelo (residencial, comercial, etc.), un factor clave en la valorización.</li></ul><p class="mb-4">El <strong>estudio de mercado</strong> implica buscar referentes en la zona usando portales inmobiliarios (Urbania, Adondevivir), recorridos a pie y herramientas como Google Earth. Para el valor de la construcción, se usan revistas especializadas (ej. Costos). La <strong>inspección ocular</strong> es crucial. Si se impide el ingreso, se debe comunicar al juzgado para solicitar apoyo de un auxiliar judicial o permiso para usar tecnologías como drones. La inspección debe ser exhaustiva para detectar cualquier patología o vicio oculto que afecte el valor.</p>`,
+                        example: `<h4 class="font-semibold text-lg text-white mb-3">Ejemplo Práctico: Proceso de Investigación</h4><p class="mb-4">Un perito debe tasar un departamento en Miraflores. Su proceso es el siguiente:</p><div class="bg-gray-900 p-4 rounded-lg space-y-2"><ol class="list-decimal list-inside space-y-2 text-sm"><li><strong>Expediente:</strong> Lee la demanda y contestación para entender por qué se necesita la tasación (ej. división de bienes).</li><li><strong>SUNARP:</strong> Entra al SPRL, paga y descarga la partida del inmueble. Descubre que tiene una hipoteca vigente con un banco.</li><li><strong>Municipalidad:</strong> Descarga de la web de la Municipalidad de Miraflores el plano de zonificación y confirma que la zona es "Residencial de Densidad Alta (RDA)".</li><li><strong>Mercado:</strong> Usa Urbania para filtrar y encontrar 5 departamentos en venta en un radio de 3 cuadras, con áreas y características similares. Guarda los enlaces y capturas de pantalla.</li><li><strong>Inspección Ocular:</strong> Coordina con el otro perito y las partes para visitar el inmueble. Durante la visita, toma fotos fechadas, mide los ambientes y anota la calidad de los acabados, notando una humedad en el baño principal.</li></ol></div>`,
+                        quiz: {
+                            objective: [
+                                { q: "¿Qué documento oficial es indispensable para verificar la titularidad y los gravámenes de un inmueble?", a: "La Partida Registral de SUNARP", o: ["El autoavalúo municipal", "El contrato de compra-venta", "La Partida Registral de SUNARP", "La licencia de construcción"] },
+                                { q: "El Plano de Zonificación de un distrito sirve para determinar:", a: "El uso permitido del suelo (residencial, comercial, etc.)", o: ["El valor de los impuestos", "El nombre del propietario", "El uso permitido del suelo (residencial, comercial, etc.)", "La antigüedad de la edificación"] },
+                                { q: "Si durante la inspección ocular se impide el ingreso al perito, ¿cuál es el primer paso que debe seguir?", a: "Dar cuenta al juzgado por escrito", o: ["Intentar ingresar por la fuerza", "Cancelar la pericia y devolver los honorarios", "Dar cuenta al juzgado por escrito", "Realizar el informe solo con fotos externas"] },
+                                { q: "Para obtener valores unitarios de edificación actualizados, una fuente común para los peritos es:", a: "Revistas especializadas como 'Costos'", o: ["Preguntar a los vecinos de la zona", "El portal de la SUNARP", "Revistas especializadas como 'Costos'", "El Ministerio de Economía y Finanzas"] },
+                                { q: "Herramientas como Urbania o Adondevivir son utilizadas por el perito principalmente para:", a: "Realizar el estudio de mercado inmobiliario", o: ["Obtener el plano de zonificación", "Verificar la titularidad del inmueble", "Realizar el estudio de mercado inmobiliario", "Consultar el estado de las licencias de construcción"] }
+                            ],
+                            trueFalse: [
+                                { q: "Es recomendable que el perito lea el expediente judicial solo después de haber realizado la inspección ocular.", a: false },
+                                { q: "Las 'cargas y gravámenes' en una partida registral pueden incluir hipotecas y embargos.", a: true },
+                                { q: "El uso de drones para una inspección no requiere autorización del juzgado.", a: false },
+                                { q: "Las fotografías tomadas durante la inspección deben tener fecha y hora para mayor validez.", a: true },
+                                { q: "El GPS y Google Earth son herramientas válidas para la georreferenciación en campo y el análisis del entorno.", a: true }
+                            ],
+                            solutions: ["Correcto. Es el documento legal que acredita la propiedad y publicita todas las afectaciones que tiene el inmueble.","Correcto. La zonificación es un factor determinante del valor de un terreno, ya que define su potencial constructivo y comercial.","Correcto. Es fundamental comunicar formalmente el impedimento al juez para que este tome las medidas necesarias y para que el plazo de la pericia se suspenda.","Correcto. Estas publicaciones especializadas realizan análisis de costos actualizados que sirven como una referencia técnica sólida para el valor de la construcción.","Correcto. Estos portales son la principal fuente de 'muestras' o 'referentes' para aplicar el Enfoque de Mercado.","Falso. Es recomendable leerlo antes de aceptar el cargo, o al menos antes de iniciar cualquier investigación, para entender a fondo la controversia.","Verdadero. Esta sección de la partida es crucial para conocer las deudas y limitaciones legales que afectan al bien.","Falso. Al ser una tecnología que puede invadir la privacidad, su uso en un proceso judicial debe ser solicitado y autorizado expresamente por el juez.","Verdadero. Esto las convierte en una prueba más robusta, evitando cuestionamientos sobre cuándo fueron tomadas.","Verdadero. Son herramientas tecnológicas estándar en la pericia moderna para la ubicación, análisis de entorno y valoraciones retrospectivas."]
+                        }
+                    },
+                    {
+                        title: "2.3: Estructura y Elaboración del Dictamen Pericial",
+                        content: `<p class="mb-4">El Informe Pericial es el producto final y debe ser un documento claro, estructurado y autosuficiente. Basado en el RNT, debe contener secciones clave como: <strong>Memoria Descriptiva</strong> (propósito, metodología), <strong>Datos Generales</strong> (ubicación, zonificación), <strong>Descripción Arquitectónica</strong> (linderos, áreas, distribución, acabados), y <strong>Estado de Conservación</strong> (antigüedad, depreciación).</p><p class="mb-4">Una sección crítica es el <strong>Análisis Legal</strong>, donde se detallan las cargas y gravámenes de la partida registral. Es importante distinguir entre <strong>Valor Comercial</strong> (el precio de mercado) y <strong>Valor de Realización</strong>. Este último es un valor ajustado, usualmente menor (80-90% del comercial), que representa el precio probable en una venta rápida o forzosa, como un remate judicial. El perito debe aplicar este ajuste cuando el propósito de la pericia es la ejecución de una garantía.</p><p class="mb-4">Finalmente, el informe debe incluir <strong>Conclusiones</strong> claras que respondan al objeto de la pericia y <strong>Anexos</strong> que sustenten todo el trabajo: panel fotográfico, partida registral, plano de zonificación y el estudio de mercado.</p>`,
+                        example: `<h4 class="font-semibold text-lg text-white mb-3">Ejemplo Práctico: Valor Comercial vs. Valor de Realización</h4><p class="mb-4">Un perito tasa un departamento para un proceso de ejecución de hipoteca. El banco necesita saber cuánto podría obtener en un remate judicial.</p><div class="bg-gray-900 p-4 rounded-lg space-y-2"><p><strong class="text-blue-400">Cálculos del Perito:</strong></p><ul class="list-disc list-inside pl-4 text-sm"><li>Valor del Terreno (homologado): $80,000</li><li>Valor de la Edificación (costo menos depreciación): $120,000</li></ul><p class="pt-4"><strong class="text-blue-400">Determinación de Valores:</strong></p><p class="font-mono text-sm">Valor Comercial (VT + VE) = $80,000 + $120,000 = $200,000</p><p class="pt-4"><strong class="text-blue-400">Conclusión para Remate:</strong></p><p class="text-sm">En sus conclusiones, el perito indica: "El Valor Comercial del inmueble es de US$ 200,000.00. Para fines de una venta forzosa en remate público, se estima un <strong>Valor de Realización</strong> aplicando un factor de castigo del 15%, resultando en <strong>US$ 170,000.00</strong>".</p></div>`,
+                        quiz: {
+                            objective: [
+                                { q: "La sección del informe pericial que detalla el propósito y los fundamentos metodológicos se llama:", a: "Memoria Descriptiva", o: ["Introducción", "Conclusiones", "Análisis Legal", "Memoria Descriptiva"] },
+                                { q: "El 'Valor de Realización' se diferencia del 'Valor Comercial' en que:", a: "Es un valor ajustado para una venta rápida o forzosa, como un remate.", o: ["Siempre es más alto que el valor comercial.", "No considera la depreciación del inmueble.", "Es un valor ajustado para una venta rápida o forzosa, como un remate.", "Solo se aplica a terrenos sin construir."] },
+                                { q: "En qué sección del informe se deben detallar las hipotecas o embargos inscritos en SUNARP?", a: "Análisis Legal", o: ["Descripción Arquitectónica", "Análisis Legal", "Estado de Conservación", "Observaciones Técnicas"] },
+                                { q: "La antigüedad de una edificación se determina principalmente con:", a: "La declaratoria de fábrica o el autoavalúo", o: ["El plano de zonificación", "El contrato de compra-venta", "La declaratoria de fábrica o el autoavalúo", "El testimonio de los vecinos"] },
+                                { q: "El panel fotográfico y el estudio de mercado comparativo se incluyen en la sección de:", a: "Anexos Técnicos", o: ["Metodología de Valuación", "Datos Generales del Inmueble", "Anexos Técnicos", "Conclusiones"] }
+                            ],
+                            trueFalse: [
+                                { q: "El 'Valor de Realización' es un concepto que siempre debe calcularse en todas las pericias de valorización.", a: false },
+                                { q: "Las limitaciones encontradas durante la inspección, como la falta de acceso a un ambiente, deben omitirse para no debilitar el informe.", a: false },
+                                { q: "El valor de la construcción de un inmueble se determina principalmente por el Enfoque de Ingresos.", a: false },
+                                { q: "Las conclusiones del informe deben responder de manera directa y resumida al objeto de la pericia.", a: true },
+                                { q: "Un informe pericial debe ser autosuficiente, es decir, debe contener toda la información necesaria para entender y verificar sus conclusiones.", a: true }
+                            ],
+                            solutions: ["Correcto. Esta sección establece el marco general del trabajo, explicando qué se va a hacer y cómo se va a hacer.","Correcto. Es un valor castigado que refleja las condiciones menos favorables de una venta judicial, que usualmente resulta en un precio menor al de mercado.","Correcto. Esta sección se dedica al análisis de la situación registral del inmueble y todas sus afectaciones legales.","Correcto. Estos son los documentos que suelen registrar formalmente la fecha de finalización de la construcción para fines legales y tributarios.","Correcto. Los anexos son el sustento probatorio de todo el análisis realizado en el cuerpo del informe.","Falso. Solo se calcula cuando el propósito de la pericia lo requiere explícitamente, como en casos de remate o ejecución de garantías.","Falso. Al contrario, deben detallarse en la sección de 'Observaciones Técnicas' para garantizar la transparencia y honestidad del perito.","Falso. Se determina por el Enfoque de Costos (valor de reposición menos depreciación), usando como referencia revistas especializadas.","Verdadero. Deben ser claras, concisas y responder directamente a las preguntas que el juez planteó en el objeto de la pericia.","Verdadero. El juez o las partes no deberían necesitar buscar documentos externos para entender el razonamiento del perito; todo debe estar en el informe y sus anexos."]
+                        }
+                    }
+                ]
+            },
+            {
+                module: "Módulo 3: Desafíos Prácticos y Casos de Estudio",
+                submodules: [
+                    {
+                        title: "3.1: Caso Práctico - Pericia con Acceso Denegado",
+                        content: `<p class="mb-4">Uno de los desafíos más comunes es la negativa de una de las partes a permitir el ingreso al inmueble. Esto impide la inspección ocular completa, pero no detiene la pericia. El procedimiento correcto es: <strong>1. Comunicación al Juzgado:</strong> Informar inmediatamente por escrito (vía Sinoe) sobre el impedimento, lo que interrumpe el plazo para la pericia. <strong>2. Solicitud de Apoyo:</strong> Pedir al juez que ordene el acompañamiento de un auxiliar de asuntos externos. Si la negativa persiste, el auxiliar levantará un acta que se adjunta al expediente. <strong>3. Uso de Métodos Alternativos:</strong> Con la autorización del juez, se puede proceder con la información disponible en el expediente y el uso de tecnología. Esto incluye levantamientos topográficos con estación total desde puntos externos, acceso a azoteas de edificios colindantes, y el uso de drones para vistas aéreas, siempre con permiso judicial.</p>`,
+                        example: `<h4 class="font-semibold text-lg text-white mb-3">Ejemplo Práctico: Estrategia ante Negativa</h4><p class="mb-4">En un caso de un terreno ocupado, el demandado impide el ingreso a los peritos. El juez pide determinar área, linderos y edificaciones.</p><div class="bg-gray-900 p-4 rounded-lg space-y-2"><p><strong class="text-blue-400">Acciones del Perito:</strong></p><ol class="list-decimal list-inside space-y-2 text-sm"><li>Informa al juez sobre la negativa. El juez ordena una nueva fecha con presencia de un auxiliar judicial.</li><li>En la nueva fecha, la negativa continúa. El auxiliar levanta un acta de constatación.</li><li>El perito solicita al juez autorización para realizar la pericia con métodos indirectos.</li><li>Con el permiso, realiza un levantamiento topográfico desde un edificio vecino y usa imágenes satelitales para mapear las construcciones.</li><li>En su informe, detalla la limitación del acceso y explica la metodología alternativa utilizada. El informe es aprobado y eventualmente se ordena la desocupación forzosa.</li></ol></div>`,
+                        quiz: {
+                            objective: [
+                                { q: "¿Cuál es la primera acción que debe tomar un perito si se le niega el acceso a un inmueble?", a: "Comunicarlo por escrito al juzgado", o: ["Insistir con el ocupante", "Cancelar la pericia", "Comunicarlo por escrito al juzgado", "Llamar a la policía"] },
+                                { q: "El documento que levanta el auxiliar judicial para dejar constancia de la negativa de ingreso se llama:", a: "Acta de constatación", o: ["Informe pericial preliminar", "Resolución de subrogación", "Acta de constatación", "Propuesta de honorarios"] },
+                                { q: "El uso de drones para una inspección ocular requiere:", a: "Autorización previa del juzgado", o: ["El consentimiento de ambas partes", "Un pago adicional de la parte solicitante", "Autorización previa del juzgado", "La presencia de un fiscal"] },
+                                { q: "Si el ingreso es imposible, el perito puede solicitar al juez realizar el informe basándose en:", a: "La documentación del expediente y tecnología autorizada", o: ["Suposiciones y estimaciones generales", "La documentación del expediente y tecnología autorizada", "El testimonio de los vecinos", "Informes de pericias de otros casos"] },
+                                { q: "La herramienta topográfica que permite mediciones precisas a distancia desde un punto externo es la:", a: "Estación total", o: ["Cinta métrica láser", "Estación total", "Brújula", "Nivel de ingeniero"] }
+                            ],
+                            trueFalse: [
+                                { q: "La negativa de acceso a un inmueble es causa suficiente para que el perito desista del encargo.", a: false },
+                                { q: "El plazo para presentar la pericia se interrumpe al comunicar al juez la imposibilidad de ingreso.", a: true },
+                                { q: "El perito debe ocultar en su informe que no pudo ingresar para no restarle validez.", a: false },
+                                { q: "Un auxiliar de asuntos externos del juzgado puede forzar el ingreso a un inmueble.", a: false },
+                                { q: "La aprobación final de la pericia en un caso de acceso denegado depende de la solidez de la metodología alternativa y su justificación.", a: true }
+                            ],
+                            solutions: ["Correcto. Es el paso formal para notificar el obstáculo y protegerse de una posible sanción por demora.","Correcto. Este documento oficial da fe de lo ocurrido y se incorpora al expediente, sirviendo de sustento para las acciones posteriores.","Correcto. Por implicar una posible afectación a la privacidad, el uso de esta tecnología debe ser explícitamente autorizado por el juez.","Correcto. El perito debe basarse en la evidencia disponible y los métodos técnicos que el juez autorice para suplir la falta de inspección directa.","Correcto. La estación total es un equipo de alta precisión que permite realizar levantamientos topográficos detallados sin necesidad de acceder físicamente a todos los puntos.","Falso. No es una razón para desistir, sino para informar al juez y seguir el procedimiento establecido para superar el obstáculo.","Verdadero. La comunicación formal suspende los plazos hasta que el juez emita una nueva resolución sobre cómo proceder.","Falso. Al contrario, la transparencia es clave. Debe detallar la limitación y justificar plenamente los métodos alternativos usados.","Falso. Su función es acompañar y dar fe de lo ocurrido, pero no tiene la facultad de usar la fuerza. Para eso se requiere una orden judicial específica y apoyo policial.","Verdadero. Si el perito demuestra que, a pesar de las limitaciones, su análisis fue riguroso y bien fundamentado, el juez puede aprobar el informe."]
+                        }
+                    },
+                    {
+                        title: "3.2: Caso Práctico - Superposición de Títulos y Duplicidad Registral",
+                        content: `<p class="mb-4">Este es uno de los desafíos más complejos, donde dos partes reclaman propiedad sobre el mismo terreno físico, amparándose en partidas registrales distintas. El objetivo de la pericia es determinar si los terrenos descritos en los documentos son, en realidad, el mismo. La metodología es similar a una investigación forense:</p><ul class="list-disc list-inside space-y-2 mb-4 pl-4"><li><strong>Estudio Pormenorizado de Títulos:</strong> Se analizan las partidas y títulos archivados de ambas partes.</li><li><strong>Información Cartográfica:</strong> Se recopilan y superponen planos de diferentes fuentes y épocas, como los del Instituto Geográfico Nacional (IGN) y los de habilitación urbana (ej. ENACE).</li><li><strong>Aerofotografías Históricas:</strong> Se recurre al Servicio Aerofotográfico Nacional (SAN) para obtener fotos aéreas de años anteriores. Estas imágenes son cruciales para demostrar la posesión y la existencia de construcciones (como cercos) en fechas clave, a menudo antes de la inscripción de uno de los títulos.</li><li><strong>Análisis de Coordenadas UTM:</strong> Se georreferencian los planos, teniendo cuidado con los diferentes sistemas de coordenadas que pueden existir (ej. UTM 56 y WGS 84), para confirmar si los polígonos coinciden geográficamente.</li></ul><p class="mb-4">La conclusión se basa en la <strong>triangulación de todas estas evidencias</strong> para afirmar con certeza si los títulos se refieren al mismo predio.</p>`,
+                        example: `<h4 class="font-semibold text-lg text-white mb-3">Ejemplo Práctico: El Caso ENACE vs. Asociación</h4><p class="mb-4">Una asociación de transportistas y la empresa estatal ENACE tenían títulos inscritos sobre el mismo lote. Las descripciones y áreas no eran idénticas.</p><div class="bg-gray-900 p-4 rounded-lg space-y-2"><p><strong class="text-blue-400">Metodología del Perito:</strong></p><ol class="list-decimal list-inside space-y-2 text-sm"><li><strong>Cartografía:</strong> Superpuso planos del IGN y de ENACE, notando que, a pesar de nombres de calles diferentes, la ubicación geográfica coincidía.</li><li><strong>Coordenadas:</strong> Usó las coordenadas UTM 56 de los planos antiguos para plotear ambos terrenos, confirmando que ocupaban el mismo polígono.</li><li><strong>Aerofotografías:</strong> La prueba clave fue una foto aérea de 1984 que mostraba el terreno ya cercado por la asociación, antes de que el título de ENACE fuera inscrito en 1987.</li></ol><p class="pt-4"><strong class="text-blue-400">Conclusión:</strong></p><p class="text-sm">El perito concluyó categóricamente que ambos títulos correspondían al mismo terreno físico. La evidencia histórica de la posesión (el cerco) fue un elemento fáctico crucial que el juez pudo usar para resolver la disputa legal.</p></div>`,
+                        quiz: {
+                            objective: [
+                                { q: "En un caso de duplicidad registral, el objetivo principal de la pericia es:", a: "Comprobar si los diferentes títulos corresponden a la misma realidad física", o: ["Determinar cuál de los dos títulos es falso", "Valorizar el terreno en disputa", "Comprobar si los diferentes títulos corresponden a la misma realidad física", "Medir el área exacta de cada propiedad"] },
+                                { q: "Una fuente clave de evidencia para demostrar la posesión antigua de un terreno es:", a: "Las aerofotografías históricas del SAN", o: ["El plano de zonificación actual", "Las aerofotografías históricas del SAN", "Un estudio de mercado reciente", "El testimonio de los propietarios"] },
+                                { q: "El análisis de coordenadas UTM es una herramienta técnica para:", a: "Confirmar la identidad geográfica de los polígonos descritos en los planos", o: ["Calcular el valor del terreno", "Determinar la antigüedad de la construcción", "Confirmar la identidad geográfica de los polígonos descritos en los planos", "Establecer los impuestos a pagar"] },
+                                { q: "El IGN y el SAN son, respectivamente:", a: "Instituto Geográfico Nacional y Servicio Aerofotográfico Nacional", o: ["Instituto Geológico Nacional y Saneamiento Nacional", "Instituto Geográfico Nacional y Servicio Aerofotográfico Nacional", "Instituto General de Notarías y Superintendencia Nacional", "Investigación Geográfica Nacional y Sistema Aéreo Nacional"] },
+                                { q: "La metodología en un caso de superposición de títulos se asemeja a una:", a: "Investigación forense", o: ["Tasación comercial", "Inspección de seguridad", "Investigación forense", "Auditoría contable"] }
+                            ],
+                            trueFalse: [
+                                { q: "Si dos títulos tienen áreas y linderos ligeramente diferentes, es imposible que se refieran al mismo terreno.", a: false },
+                                { q: "El perito debe tener conocimientos sobre diferentes sistemas de coordenadas geodésicas (UTM 56, WGS 84).", a: true },
+                                { q: "La conclusión del perito en estos casos es de naturaleza jurídica, decidiendo quién es el propietario.", a: false },
+                                { q: "La triangulación de datos consiste en basar la conclusión en una única prueba contundente.", a: false },
+                                { q: "Los títulos archivados en SUNARP pueden contener planos antiguos que son cruciales para la investigación.", a: true }
+                            ],
+                            solutions: ["Correcto. La pericia se centra en el hecho fáctico: si estamos hablando de uno o dos terrenos. La decisión legal sobre qué título prevalece la toma el juez.","Correcto. Permiten 'viajar en el tiempo' y ver el estado del terreno en fechas clave, probando hechos como la existencia de cercos o construcciones.","Correcto. Es la prueba técnica que permite ubicar un polígono en un mapa de manera precisa y comparar su ubicación con la de otro.","Correcto. Son dos instituciones estatales fundamentales que proveen la cartografía y fotografía aérea necesarias para este tipo de pericias.","Correcto. Requiere recopilar, contrastar y analizar múltiples piezas de evidencia (documental, cartográfica, fotográfica) para reconstruir los hechos.","Falso. Las descripciones antiguas pueden tener imprecisiones. La pericia busca determinar la realidad física más allá de las discrepancias documentales.","Verdadero. Es un conocimiento técnico especializado necesario para interpretar correctamente planos antiguos y georreferenciarlos en sistemas modernos.","Falso. La conclusión del perito es técnica y fáctica (si es o no el mismo terreno). La decisión jurídica sobre la titularidad es exclusiva del juez.","Falso. Consiste en contrastar y corroborar la información de múltiples fuentes independientes para construir una conclusión mucho más sólida.","Verdadero. A menudo, la información más valiosa no está en la partida registral actual, sino en los documentos que le dieron origen."]
+                        }
+                    },
+                    {
+                        title: "3.3: Defensa del Dictamen",
+                        content: `<p class="mb-4">El trabajo del perito no termina con la entrega del informe. La etapa de <strong>defensa</strong> es crucial. Las partes tienen derecho a formular <strong>observaciones</strong>, ya sea oralmente en la audiencia de pruebas o por escrito hasta 3 días después. El perito tiene el deber de responder a cada una de ellas de forma clara, técnica y fundamentada.</p><p class="mb-4"><strong>Claves para una buena defensa:</strong></p><ul class="list-disc list-inside space-y-2 mb-4 pl-4"><li><strong>Entender la Pregunta:</strong> Si una pregunta del abogado es confusa, se debe pedir que la aclare para evitar responder algo impreciso.</li><li><strong>Honestidad Intelectual:</strong> Si se detecta un error propio (ej. un error de tipeo), lo correcto es admitirlo, corregirlo y explicar si afecta o no a la conclusión final. Esto refuerza la credibilidad.</li><li><strong>Soporte Colegiado:</strong> Para casos complejos, es válido consultar con colegas de la nómina de peritos o buscar asesoría legal puntual en el Colegio de Ingenieros.</li></ul><p class="mb-4">Una vez que las observaciones son absueltas satisfactoriamente, el juez emite una <strong>resolución de aprobación del informe</strong>. Este es el paso final que valida el trabajo y permite proceder con el cobro de honorarios. Se recomienda conservar una copia del expediente por al menos cinco años.</p>`,
+                        example: `<h4 class="font-semibold text-lg text-white mb-3">Ejemplo Práctico: Respuesta a una Observación</h4><p class="mb-4">En una tasación, la parte demandante observa que el perito usó muestras de mercado de una avenida principal, cuando el inmueble está en una calle secundaria, inflando el valor.</p><div class="bg-gray-900 p-4 rounded-lg space-y-2"><p><strong class="text-blue-400">Respuesta Fundamentada del Perito (Extracto):</strong></p><p class="text-sm">"Se responde a la observación indicando que, si bien la Muestra N°3 se ubica en una avenida, este hecho fue debidamente considerado en el proceso de homogeneización, tal como se aprecia en el cuadro de la página 12 del dictamen. A dicha muestra se le aplicó un <strong>factor de ubicación de 0.85</strong>, castigando su valor en un 15% para hacerlo comparable con el inmueble sub litis, ubicado en una vía de menor jerarquía. Este procedimiento se ajusta a lo estipulado en el Reglamento Nacional de Tasaciones y garantiza que la comparación sea técnicamente correcta."</p></div>`,
+                        quiz: {
+                            objective: [
+                                { q: "Si un perito detecta un error en su propio informe durante la audiencia, ¿qué debe hacer?", a: "Admitirlo, corregirlo y explicar su impacto en la conclusión", o: ["Negar el error para no perder credibilidad", "Admitirlo, corregirlo y explicar su impacto en la conclusión", "Pedir que se anule la pericia", "Culpar al otro perito si el informe es conjunto"] },
+                                { q: "La aprobación final del informe pericial se realiza mediante:", a: "Una resolución judicial", o: ["Un acta de audiencia", "Un correo electrónico del especialista legal", "La firma de conformidad de las partes", "Una resolución judicial"] },
+                                { q: "Si una pregunta de un abogado en la audiencia es ambigua, el perito debe:", a: "Pedir que la repita o aclare antes de responder", o: ["Responder lo que cree que le preguntaron", "Negarse a responder", "Pedir que la repita o aclare antes de responder", "Solicitar un receso para preparar la respuesta"] },
+                                { q: "El Colegio de Ingenieros de Lima ofrece a sus peritos:", a: "Asesoramiento judicial de abogados para casos especiales", o: ["Un sueldo fijo mensual por su labor", "Asesoramiento judicial de abogados para casos especiales", "La lista de respuestas para las observaciones", "Seguro contra demandas por negligencia"] },
+                                { q: "Se recomienda que el perito conserve una copia de sus informes por un periodo de:", a: "Al menos cinco años", o: ["Un año", "Seis meses", "Al menos cinco años", "Indefinidamente"] }
+                            ],
+                            trueFalse: [
+                                { q: "Las respuestas a las observaciones siempre deben ser orales y en la misma audiencia.", a: false },
+                                { q: "El perito puede consultar con otros colegas sobre un caso delicado para fortalecer su análisis.", a: true },
+                                { q: "Una vez presentado el informe, ya no se puede modificar bajo ninguna circunstancia.", a: false },
+                                { q: "La aprobación del informe pericial por parte del juez es un requisito para que el perito pueda cobrar sus honorarios.", a: true },
+                                { q: "Si las respuestas del perito a las observaciones no son concluyentes, el proceso de preguntas puede continuar.", a: true }
+                            ],
+                            solutions: ["Correcto. La honestidad y la transparencia son fundamentales para la credibilidad. Es mejor corregir un error que intentar ocultarlo.","Correcto. Es el acto procesal que valida el trabajo del perito y le otorga pleno valor probatorio en el proceso.","Correcto. Es crucial asegurarse de entender perfectamente la pregunta para dar una respuesta precisa y evitar caer en trampas argumentativas.","Correcto. Es un servicio de apoyo importante que el gremio profesional ofrece a sus miembros para consultas legales puntuales relacionadas con su labor pericial.","Correcto. Es una buena práctica profesional para tener un respaldo en caso de consultas futuras o si el caso se reactiva.","Falso. Se responden en la audiencia, pero también por escrito, especialmente si las observaciones se amplían formalmente después.","Verdadero. El soporte y la consulta entre pares es una práctica válida y recomendable para asegurar la calidad y rigurosidad del trabajo.","Falso. Si se detecta un error o surgen nuevas pruebas relevantes, el perito puede y debe presentar un informe rectificatorio o complementario.","Verdadero. El endoso del certificado de depósito judicial generalmente se realiza después de que el juez aprueba formalmente el dictamen.","Verdadero. El debate pericial continúa hasta que el juez considere que los puntos técnicos han sido suficientemente esclarecidos."]
+                        }
+                    }
+                ]
+            }
+        ];
+
+        // --- Global State ---
+        let currentSubmoduleIndex = 0;
+        let progress = []; // Array to track status of each submodule
+
+        // --- UI Elements ---
+        const courseContainer = document.getElementById('course-container');
+        const progressBar = document.getElementById('progress-bar');
+        const progressText = document.getElementById('progress-text');
+        const modal = document.getElementById('results-modal');
+        const modalTitle = document.getElementById('modal-title');
+        const modalBody = document.getElementById('modal-body');
+        const modalActions = document.getElementById('modal-actions');
+        
+        // --- Functions ---
+        
+        function initializeProgress() {
+            progress = Array(courseData.reduce((acc, module) => acc + module.submodules.length, 0))
+                .fill(null)
+                .map(() => ({ status: 'locked' }));
+            if (progress.length > 0) {
+                progress[0].status = 'unlocked';
+            }
+            currentSubmoduleIndex = 0;
+        }
+
+        async function generateNewCase(button, submoduleIndex) {
+            const submodule = getSubmoduleData(submoduleIndex, courseData);
+            if (!submodule) return;
+
+            const exampleContainer = button.closest('.gemini-feature').nextElementSibling;
+            exampleContainer.innerHTML = `<div class="flex justify-center items-center p-8"><div class="loader"></div></div>`;
+            button.disabled = true;
+
+            const prompt = `Eres un experto en peritaje judicial en Perú. Basado en el siguiente concepto: "${submodule.content.replace(/"/g, "'")}" y el siguiente ejemplo: "${submodule.example.replace(/"/g, "'")}", genera un nuevo ejemplo práctico, similar en estructura pero con diferentes valores y un escenario ligeramente distinto. El resultado debe ser solo el código HTML para el nuevo ejemplo. No incluyas ninguna explicación fuera del código HTML. El contenedor principal debe ser un div con las clases "bg-gray-900 p-4 rounded-lg space-y-2".`;
+            
+            const newExampleHtml = await callGemini(prompt);
+            exampleContainer.innerHTML = newExampleHtml;
+            button.disabled = false;
+        }
+
+        async function askExpert(button, submoduleIndex) {
+            const submodule = getSubmoduleData(submoduleIndex, courseData);
+            if (!submodule) return;
+
+            const featureDiv = button.closest('.gemini-feature');
+            const input = featureDiv.querySelector('input');
+            const question = input.value.trim();
+            if (!question) {
+                alert("Por favor, escribe una pregunta.");
+                return;
+            }
+
+            const answerContainer = featureDiv.querySelector('.gemini-answer');
+            answerContainer.innerHTML = `<div class="flex justify-center items-center p-4"><div class="loader"></div></div>`;
+            button.disabled = true;
+            input.disabled = true;
+
+            const prompt = `Eres un tutor experto en peritaje judicial en Perú. Un estudiante está estudiando el siguiente tema: "${submodule.content.replace(/"/g, "'")}". El estudiante tiene la siguiente pregunta: "${question}". Responde la pregunta de manera clara y concisa, como si fueras un profesor. Formatea tu respuesta en HTML simple usando párrafos <p> y listas <ul> si es necesario. No uses etiquetas de encabezado como <h4>.`;
+
+            const answerHtml = await callGemini(prompt);
+            answerContainer.innerHTML = `<div class="p-4 bg-black bg-opacity-20 rounded-md mt-2">${answerHtml}</div>`;
+            button.disabled = false;
+            input.disabled = false;
+        }
+
+        function renderCourse() {
+            courseContainer.innerHTML = '';
+            let submoduleGlobalIndex = 0;
+            
+            courseData.forEach((module, moduleIndex) => {
+                const moduleElement = document.createElement('div');
+                moduleElement.className = 'bg-gray-800 rounded-lg shadow-md';
+                
+                let moduleHeader = `
+                    <div class="p-4 sm:p-6 cursor-pointer flex justify-between items-center" onclick="toggleModule(${moduleIndex})">
+                        <h2 class="text-xl sm:text-2xl font-bold text-white">${module.module}</h2>
+                        <svg id="arrow-${moduleIndex}" class="w-6 h-6 text-gray-400 transform transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="[http://www.w3.org/2000/svg](http://www.w3.org/2000/svg)"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                    </div>
+                `;
+
+                let submodulesHtml = module.submodules.map((submoduleData) => {
+                    const currentProgress = progress[submoduleGlobalIndex];
+                    const isLocked = currentProgress.status === 'locked';
+                    
+                    let submoduleContent = `
+                        <div id="submodule-wrapper-${submoduleGlobalIndex}" class="px-4 sm:px-6 py-4 border-t border-gray-700 ${isLocked ? 'opacity-50 cursor-not-allowed' : ''}">
+                            <h3 class="text-lg sm:text-xl font-semibold text-blue-400 mb-4">${submoduleData.title}</h3>
+                            
+                            ${isLocked ? '<p class="text-yellow-400 italic">Completa el módulo anterior para desbloquear este contenido.</p>' : `
+                            <div class="prose prose-invert max-w-none text-gray-300">${submoduleData.content}</div>
+
+                            <div class="mt-8 p-4 border border-dashed border-gray-600 rounded-lg gemini-feature">
+                                <h4 class="font-semibold text-lg text-yellow-300 mb-3">✨ Pregúntale al Experto</h4>
+                                <p class="text-sm text-gray-400 mb-3">¿Tienes alguna duda sobre este tema? Escríbela aquí.</p>
+                                <div class="flex flex-col sm:flex-row gap-2">
+                                    <input type="text" placeholder="Ej: ¿Cuál es la diferencia entre alícuota y área común?" class="flex-grow bg-gray-700 border border-gray-600 rounded-md py-2 px-3 text-white focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                                    <button onclick="askExpert(this, ${submoduleGlobalIndex})" class="bg-yellow-500 text-black font-semibold py-2 px-4 rounded-lg hover:bg-yellow-600">
+                                        Preguntar
+                                    </button>
+                                </div>
+                                <div class="gemini-answer mt-2"></div>
+                            </div>
+                            
+                            <div class="mt-8 gemini-feature">
+                                <div class="flex justify-between items-center">
+                                    <h4 class="font-semibold text-lg text-green-400">Ejemplo Práctico</h4>
+                                    <button onclick="generateNewCase(this, ${submoduleGlobalIndex})" class="bg-green-600 text-white text-sm font-semibold py-1 px-3 rounded-lg hover:bg-green-700">
+                                        ✨ Generar Nuevo Caso
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="mt-2 bg-black bg-opacity-20 p-4 rounded-lg">
+                                ${submoduleData.example}
+                            </div>
+
+                            <div class="mt-8">
+                                <h4 class="font-semibold text-lg text-white mb-4">Cuestionario de Autoevaluación</h4>
+                                <form id="quiz-${submoduleGlobalIndex}">
+                                    <p class="font-medium text-gray-300 mb-3">Preguntas Objetivas:</p>
+                                    ${submoduleData.quiz.objective.map((q, i) => `
+                                        <div class="mb-4">
+                                            <p class="mb-2 text-gray-200">${i + 1}. ${q.q}</p>
+                                            <div class="space-y-2">
+                                                ${q.o.map(opt => `
+                                                    <div>
+                                                        <label class="block w-full text-left p-3 border-2 border-gray-600 rounded-lg cursor-pointer quiz-option">
+                                                            <input type="radio" name="q_obj_${i}" value="${opt}" class="hidden">
+                                                            <span>${opt}</span>
+                                                        </label>
+                                                    </div>
+                                                `).join('')}
+                                            </div>
+                                        </div>
+                                    `).join('')}
+                                    
+                                    <p class="font-medium text-gray-300 mb-3 mt-6">Preguntas de Verdadero o Falso:</p>
+                                    ${submoduleData.quiz.trueFalse.map((q, i) => `
+                                        <div class="mb-4">
+                                            <p class="mb-2 text-gray-200">${i + 6}. ${q.q}</p>
+                                            <div class="flex space-x-4">
+                                                <label class="block w-full text-center p-3 border-2 border-gray-600 rounded-lg cursor-pointer quiz-option">
+                                                    <input type="radio" name="q_vf_${i}" value="true" class="hidden">
+                                                    <span>Verdadero</span>
+                                                </label>
+                                                <label class="block w-full text-center p-3 border-2 border-gray-600 rounded-lg cursor-pointer quiz-option">
+                                                    <input type="radio" name="q_vf_${i}" value="false" class="hidden">
+                                                    <span>Falso</span>
+                                                </label>
+                                            </div>
+                                        </div>
+                                    `).join('')}
+                                    
+                                    <button type="button" onclick="checkAnswers(${submoduleGlobalIndex})" class="mt-6 w-full bg-blue-600 text-white font-semibold py-3 px-4 rounded-lg hover:bg-blue-700 transition duration-300">
+                                        Verificar Respuestas
+                                    </button>
+                                </form>
+                            </div>
+                            `}
+                        </div>
+                    `;
+                    submoduleGlobalIndex++;
+                    return submoduleContent;
+                }).join('');
+
+                moduleElement.innerHTML = moduleHeader + `<div id="module-content-${moduleIndex}" class="module-content">${submodulesHtml}</div>`;
+                courseContainer.appendChild(moduleElement);
+            });
+            
+            let cumulativeIndex = 0;
+            for (let i = 0; i < courseData.length; i++) {
+                if (currentSubmoduleIndex < cumulativeIndex + courseData[i].submodules.length) {
+                    toggleModule(i, true);
+                    break;
+                }
+                cumulativeIndex += courseData[i].submodules.length;
+            }
+            addOptionListeners();
+        }
+
+        function toggleModule(moduleIndex, forceOpen = false) {
+            const content = document.getElementById(`module-content-${moduleIndex}`);
+            const arrow = document.getElementById(`arrow-${moduleIndex}`);
+            if (forceOpen) {
+                content.classList.add('open');
+                arrow.classList.add('rotate-180');
+            } else {
+                content.classList.toggle('open');
+                arrow.classList.toggle('rotate-180');
+            }
+        }
+
+        function addOptionListeners() {
+            document.querySelectorAll('.quiz-option input[type="radio"]').forEach(input => {
+                input.addEventListener('change', (event) => {
+                    const name = event.target.name;
+                    document.querySelectorAll(`input[name="${name}"]`).forEach(radio => {
+                        radio.parentElement.classList.remove('selected');
+                    });
+                    event.target.parentElement.classList.add('selected');
+                });
+            });
+        }
+
+        function getSubmoduleData(globalIndex, dataSet) {
+            let currentIndex = 0;
+            for (const module of dataSet) {
+                for (const submodule of module.submodules) {
+                    if (currentIndex === globalIndex) {
+                        return submodule;
+                    }
+                    currentIndex++;
+                }
+            }
+            return null; // Should not happen if indices are correct
+        }
+
+        function checkAnswers(submoduleIndex) {
+            const submodule = getSubmoduleData(submoduleIndex, courseData);
+
+            if (!submodule) return;
+
+            const form = document.getElementById(`quiz-${submoduleIndex}`);
+            let score = 0;
+            let resultsHtml = '';
+
+            submodule.quiz.objective.forEach((q, i) => {
+                const selected = form.querySelector(`input[name="q_obj_${i}"]:checked`);
+                const labels = form.querySelectorAll(`input[name="q_obj_${i}"]`);
+                let answeredCorrectly = false;
+                if (selected && selected.value === q.a) {
+                    score++;
+                    answeredCorrectly = true;
+                }
+                resultsHtml += buildResultItem(i + 1, q.q, q.a, selected ? selected.value : "No respondida", answeredCorrectly, submodule.quiz.solutions[i]);
+                
+                labels.forEach(labelInput => {
+                    const parentLabel = labelInput.parentElement;
+                    parentLabel.classList.remove('selected');
+                    if (labelInput.value === q.a) {
+                        parentLabel.classList.add('correct');
+                    } else if (selected && selected.value === labelInput.value) {
+                        parentLabel.classList.add('incorrect');
+                    }
+                });
+            });
+
+            submodule.quiz.trueFalse.forEach((q, i) => {
+                const selected = form.querySelector(`input[name="q_vf_${i}"]:checked`);
+                const selectedValue = selected ? selected.value === 'true' : null;
+                const labels = form.querySelectorAll(`input[name="q_vf_${i}"]`);
+                let answeredCorrectly = false;
+                if (selectedValue !== null && selectedValue === q.a) {
+                    score++;
+                    answeredCorrectly = true;
+                }
+                resultsHtml += buildResultItem(i + 6, q.q, q.a ? "Verdadero" : "Falso", selected ? (selectedValue ? "Verdadero" : "Falso") : "No respondida", answeredCorrectly, submodule.quiz.solutions[i+5]);
+
+                labels.forEach(labelInput => {
+                    const parentLabel = labelInput.parentElement;
+                    parentLabel.classList.remove('selected');
+                    if ((labelInput.value === 'true') === q.a) {
+                        parentLabel.classList.add('correct');
+                    } else if (selected && selected.value === labelInput.value) {
+                         parentLabel.classList.add('incorrect');
+                    }
+                });
+            });
+
+            showModal(score, resultsHtml, submoduleIndex);
+        }
+
+        function buildResultItem(number, question, correctAnswer, userAnswer, isCorrect, explanation) {
+            return `
+                <div class="p-4 rounded-lg mb-3 ${isCorrect ? 'bg-green-900 bg-opacity-40' : 'bg-red-900 bg-opacity-40'}">
+                    <p class="font-semibold text-white">${number}. ${question}</p>
+                    <p class="text-sm mt-1">Tu respuesta: <span class="${isCorrect ? 'text-green-400' : 'text-red-400'} font-medium">${userAnswer}</span></p>
+                    ${!isCorrect ? `<p class="text-sm">Respuesta correcta: <span class="text-green-400 font-medium">${correctAnswer}</span></p>` : ''}
+                    <p class="text-xs mt-2 text-gray-400 italic"><strong>Fundamentación:</strong> ${explanation}</p>
+                </div>
+            `;
+        }
+
+        function showModal(score, resultsHtml, submoduleIndex) {
+            const passed = score >= 8;
+            modalActions.innerHTML = ''; // Clear previous buttons
+
+            if (passed) {
+                modalTitle.textContent = `¡Felicidades! Aprobaste (${score}/10)`;
+                modalTitle.className = 'text-2xl font-bold text-green-400';
+                modalBody.innerHTML = `<p class="mb-4">¡Excelente trabajo! Has desbloqueado el siguiente módulo.</p>` + resultsHtml;
+                
+                progress[submoduleIndex].status = 'completed';
+                const continueBtn = document.createElement('button');
+                continueBtn.textContent = 'Continuar al Siguiente Tema';
+                continueBtn.className = 'bg-blue-600 text-white font-semibold py-2 px-4 rounded-lg hover:bg-blue-700';
+                continueBtn.onclick = () => advanceToNext(submoduleIndex);
+                modalActions.appendChild(continueBtn);
+
+            } else {
+                modalTitle.textContent = `Necesitas Repasar (${score}/10)`;
+                modalTitle.className = 'text-2xl font-bold text-red-400';
+                modalBody.innerHTML = `<p class="mb-4">Revisa tus respuestas y vuelve a intentarlo. Debes obtener al menos 8/10 para avanzar.</p>` + resultsHtml;
+                
+                const closeBtn = document.createElement('button');
+                closeBtn.textContent = 'Volver a Intentar';
+                closeBtn.className = 'bg-blue-600 text-white font-semibold py-2 px-4 rounded-lg hover:bg-blue-700';
+                closeBtn.onclick = () => {
+                    modal.classList.add('hidden');
+                    const form = document.getElementById(`quiz-${submoduleIndex}`);
+                    form.querySelectorAll('.quiz-option').forEach(el => el.classList.remove('correct', 'incorrect', 'selected'));
+                    form.reset();
+                };
+                modalActions.appendChild(closeBtn);
+            }
+            
+            modal.classList.remove('hidden');
+        }
+        
+        function advanceToNext(submoduleIndex) {
+            modal.classList.add('hidden');
+            if (currentSubmoduleIndex < progress.length - 1) {
+                currentSubmoduleIndex++;
+                if(progress[currentSubmoduleIndex].status === 'locked'){
+                    progress[currentSubmoduleIndex].status = 'unlocked';
+                }
+                updateProgress();
+                renderCourse();
+            } else {
+                updateProgress(true);
+                 // Optional: Show a final completion message
+                courseContainer.innerHTML += `<div class="text-center mt-10 p-6 bg-gray-800 rounded-lg"><h2 class="text-2xl font-bold text-green-400">¡Felicidades, has completado todo el curso!</h2><p class="text-gray-300 mt-2">Has demostrado un dominio excepcional del material.</p></div>`;
+            }
+        }
+
+        function updateProgress(finished = false) {
+            let completedCount = progress.filter(p => p.status.startsWith('completed')).length;
+            if(finished && completedCount < progress.length) completedCount = progress.length;
+
+            const percentage = (completedCount / progress.length) * 100;
+            progressBar.style.width = `${percentage}%`;
+            progressText.textContent = `${Math.round(percentage)}%`;
+        }
+
+        // Initial setup
+        initializeProgress();
+        renderCourse();
+    </script>
+</body>
+</html>
